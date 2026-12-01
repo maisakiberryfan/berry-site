@@ -29,12 +29,12 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # 與 deploy.yml 一致的 '24'：兩支 workflow 都會跑 fansite-v2 的 npm ci／build，
       # Node 版本分歧＝同一份 lockfile 在兩條管線下解出不同的 optional binary
       # （esbuild/rollup 的平台包）與不同的引擎行為，AWS 綠、CF 紅這種差異最難查
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
 
