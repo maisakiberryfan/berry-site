@@ -176,6 +176,12 @@ function timeToSeconds(str) {
   return seconds
 }
 
+// 含假名／漢字＝日文段（羅馬字、英譯不含；常帶 ☆ 等符號所以不用「純 ASCII」判）
+const hasJa = s => /[぀-ヿ一-鿿]/.test(s)
+
+// 緊接在文字後面的方括號段（半形／全形），用法見 parseSetlistLine
+const BRACKET_READING_RE = /(?<=[^\s|｜/\-\[［(] ?)[\[［]([^\[\]［］()]+)[\]］]/g
+
 function isNoiseLine(text) {
   const t = text.trim()
   // Talk/MC/opening/ending segments
@@ -235,6 +241,17 @@ function parseSetlistLine(line) {
   cleaned = cleaned.replace(/^[\d①②③④⑤⑥⑦⑧⑨⑩]+[.|｜|\s]/g, '')
   cleaned = cleaned.trim()
 
+  // 「曲名[Romaji]」型的方括號讀音註記視同圓括號（2026-12 合作歌枠 da8ufE9Qzo4：留言整份
+  // 這樣寫，下游只認圓括號 ⇒ 11 行有 7 行落空、觸發熔斷）。排在去戳去序之後，條件刻意收窄，
+  // 方括號的其他用法一律維持原判定：
+  //  - 括號內有拉丁字母且不含假名／漢字（羅馬字、英譯）——「COSMOS［混三］」這種本身就是
+  //    曲名的不動；純數字／符號（「曲名[2]」）也不動，免得序號跑去英文欄、靜默命中無印版
+  //  - 緊接在文字後面（至多隔一個半形空格）——段首的「[Alexandros]」「[01]」不動，
+  //    雙空白／tab 分隔後的也不動（那是歌手段的段首）
+  //  - 括號內不含圓括號（轉完會變巢狀，extractJpEn 只認單層）
+  cleaned = cleaned.replace(BRACKET_READING_RE, (m, inner) =>
+    /[A-Za-zＡ-Ｚａ-ｚ]/.test(inner) && !hasJa(inner) ? `(${inner})` : m)
+
   // 有時間戳的行是強歌單訊號，允許 1-2 字歌名（夜空、炎、糸…）；
   // 無時間戳行維持 ≥3 防雜訊
   const minLen = startSec !== null ? 1 : 3
@@ -277,7 +294,6 @@ function parseSetlistLine(line) {
   // 括號內，曾被從括號中間切開（jp=「ハロ/ハワユ(Hello」）導致整行判成新曲；
   // 右側判定用「不含假名/漢字」而非純 ASCII（羅馬字常含 ☆ 等符號）
   let song
-  const hasJa = s => /[぀-ヿ一-鿿]/.test(s)
   const slashSplit = splitSlashOutsideParens(songPart)
   if (slashSplit.length === 2) {
     const [jpSide, enSide] = slashSplit.map(s => s.trim())

@@ -43,6 +43,54 @@ if (body.matches.length !== expect.length) {
   pass = false
   console.log(`NG 行數 ${body.matches.length}，期望 ${expect.length}（感想行應被過濾）`)
 }
+// --- 方括號讀音註記「曲名[Romaji]」（2026-12 合作歌枠 da8ufE9Qzo4 的留言寫法）---
+// 前 4 行＝視同圓括號的讀音註記；後 4 行＝方括號的其他用法，解析結果必須維持原樣。
+// 後 4 行不比 songID（曲目在不在庫會隨時間變），只比解析出來的欄位有沒有被改寫
+const bracketComment = [
+  '00:11:20 01. キラキラ[Kirakira] / aiko',
+  '00:56:01 06. 深愛 [Shin Ai] / 水樹奈々[Mizuki Nana]',                          // 隔一個空格＋歌手段也帶讀音
+  '01:40:56 10. 地球最後の告白を［Chikyuu Saigo no Kokuhaku o］ / kemu',           // 全形方括號
+  '01:45:00 ~ 01:49:00 11| あんなに一緒だったのに[Annani issyo datta noni] | See-Saw',  // 豎線格式混用
+  '01:50:00 COSMOS［混三］ / 富澤裕',       // 括號內是漢字＝曲名的一部分
+  '01:55:00 ワタリドリ / [Alexandros]',     // 段首方括號＝歌手名本身
+  '02:00:00 おじゃま虫[2] / DECO*27',       // 純數字不是讀音（轉了會讓序號跑去英文欄、命中無印版）
+  '02:05:00 [New] キラキラ / aiko',         // 段首標籤
+].join('\n')
+
+const bracketExpect = [
+  { id: '219', tjp: 'キラキラ', ten: 'Kirakira' },
+  { id: '376', tjp: '深愛', ten: 'Shin Ai', ajp: '水樹奈々', aen: 'Mizuki Nana' },
+  { id: '485', tjp: '地球最後の告白を' },
+  { id: '34', tjp: 'あんなに一緒だったのに' },
+  { id: '1015', tjp: 'COSMOS［混三］' },
+  { tjp: 'ワタリドリ', ajp: '[Alexandros]' },
+  { tjp: 'おじゃま虫[2]' },
+  { tjp: '[New] キラキラ' },
+]
+
+const bRes = await handler({ httpMethod: 'POST', body: JSON.stringify({ setlistComment: bracketComment }) })
+const bBody = JSON.parse(bRes.body)
+if (!bBody.success) { console.error('FAIL（方括號案例）:', bBody.error); process.exit(1) }
+
+console.log('\n--- 方括號讀音註記 ---')
+const FIELDS = [['tjp', 'titleJP'], ['ten', 'titleEN'], ['ajp', 'artistJP'], ['aen', 'artistEN']]
+bBody.matches.forEach((m, i) => {
+  const e = bracketExpect[i]
+  const wrong = []
+  if (!e) wrong.push('多出來的行')
+  if (e?.id && String(m.finalSongID) !== e.id) wrong.push(`songID 期望 ${e.id}`)
+  for (const [k, field] of FIELDS) {
+    if (e?.[k] !== undefined && m.parsed[field] !== e[k]) wrong.push(`${field} 期望「${e[k]}」`)
+  }
+  if (wrong.length) pass = false
+  console.log(`${wrong.length ? 'NG ' : 'OK '} [${i}] songID=${m.finalSongID}`,
+    '|', m.parsed.titleJP, '/', m.parsed.artistJP, wrong.length ? `  ^^ ${wrong.join('、')}` : '')
+})
+if (bBody.matches.length !== bracketExpect.length) {
+  pass = false
+  console.log(`NG 行數 ${bBody.matches.length}，期望 ${bracketExpect.length}`)
+}
+
 console.log(pass ? '\n=== PASS ===' : '\n=== FAIL ===')
 // 非零 exit code：CI（deploy.yml 的 deploy-matcher job）據此擋下部署
 process.exit(pass ? 0 : 1)
