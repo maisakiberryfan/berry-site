@@ -39,6 +39,7 @@
     fromDatetimeLocalValue,
     parseYouTubeId,
     ytWatchUrl,
+    isVideoId,
     thumbUrl,
     ytThumbUrl,
     YT_ID_RE,
@@ -421,15 +422,20 @@
       out.push({ label: m.klSetlist, onselect: () => openKL(row) })
       out.push({ divider: true })
     }
-    out.push({
-      label: copied ? t('common.copied') : copyFailed ? m.copyFailed : m.copyUrl,
-      keepOpen: true, // 標籤要留著顯示結果，稍後自動收起
-      onselect: () => copyUrl(row),
-    })
-    out.push({
-      label: m.openYt,
-      onselect: () => window.open(ytWatchUrl(row.streamID), '_blank', 'noopener'),
-    })
+    // 沒有影片的場次（佔位代號，見 lib/videoId.js）：網址類的兩項不出現——連過去只會是壞頁
+    if (isVideoId(row.streamID)) {
+      out.push({
+        label: copied ? t('common.copied') : copyFailed ? m.copyFailed : m.copyUrl,
+        keepOpen: true, // 標籤要留著顯示結果，稍後自動收起
+        onselect: () => copyUrl(row),
+      })
+      out.push({
+        label: m.openYt,
+        onselect: () => window.open(ytWatchUrl(row.streamID), '_blank', 'noopener'),
+      })
+    } else if (out.at(-1)?.divider) {
+      out.pop() // 後面沒有項目了，分隔線不必留
+    }
     return out
   })
 
@@ -891,6 +897,7 @@
         options={categoryOptions}
         selected={catFilter}
         onchange={(next) => (catFilter = next)}
+        scrollOnMobile
       />
     </div>
   {/if}
@@ -931,27 +938,40 @@
 
     {#snippet cell(row, col)}
       {#if col.key === 'thumb'}
-        <img
-          src={thumbUrl(row.streamID)}
-          data-id={row.streamID}
-          alt=""
-          width="160"
-          height="90"
-          loading="lazy"
-          decoding="async"
-          class="h-[90px] w-40 rounded border border-berry-border bg-berry-bg-3 object-cover"
-          onerror={onThumbError}
-        />
+        {#if isVideoId(row.streamID)}
+          <img
+            src={thumbUrl(row.streamID)}
+            data-id={row.streamID}
+            alt=""
+            width="160"
+            height="90"
+            loading="lazy"
+            decoding="async"
+            class="h-[90px] w-40 rounded border border-berry-border bg-berry-bg-3 object-cover"
+            onerror={onThumbError}
+          />
+        {:else}
+          <!-- 沒有影片的場次：不去要一張一定不存在的圖，放同尺寸的說明框 -->
+          <div
+            class="flex h-[90px] w-40 items-center justify-center rounded border border-berry-border bg-berry-bg-3 text-sm text-berry-fg-3"
+          >
+            {t('common.noVideo')}
+          </div>
+        {/if}
       {:else if col.key === 'title'}
-        <a
-          href={ytWatchUrl(row.streamID)}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="line-clamp-2 no-underline hover:underline"
-          title={row.title ?? ''}
-        >
-          {row.title ?? row.streamID}
-        </a>
+        {#if isVideoId(row.streamID)}
+          <a
+            href={ytWatchUrl(row.streamID)}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="line-clamp-2 no-underline hover:underline"
+            title={row.title ?? ''}
+          >
+            {row.title ?? row.streamID}
+          </a>
+        {:else}
+          <span class="line-clamp-2" title={row.title ?? ''}>{row.title ?? row.streamID}</span>
+        {/if}
         <span class="truncate font-mono text-sm text-berry-fg-3" title={row.streamID}>
           {row.streamID}
         </span>
@@ -986,17 +1006,25 @@
 
     {#snippet card(row)}
       <div class="flex h-full items-center gap-2.5">
-        <img
-          src={thumbUrl(row.streamID)}
-          data-id={row.streamID}
-          alt=""
-          width="160"
-          height="90"
-          loading="lazy"
-          decoding="async"
-          class="h-[45px] w-20 shrink-0 rounded border border-berry-border bg-berry-bg-3 object-cover"
-          onerror={onThumbError}
-        />
+        {#if isVideoId(row.streamID)}
+          <img
+            src={thumbUrl(row.streamID)}
+            data-id={row.streamID}
+            alt=""
+            width="160"
+            height="90"
+            loading="lazy"
+            decoding="async"
+            class="h-[45px] w-20 shrink-0 rounded border border-berry-border bg-berry-bg-3 object-cover"
+            onerror={onThumbError}
+          />
+        {:else}
+          <div
+            class="flex h-[45px] w-20 shrink-0 items-center justify-center rounded border border-berry-border bg-berry-bg-3 text-sm leading-none text-berry-fg-3"
+          >
+            {t('common.noVideo')}
+          </div>
+        {/if}
         <div class="min-w-0 flex-1">
           <div class="truncate text-sm">{row.title ?? row.streamID}</div>
           <div class="truncate text-sm text-berry-fg-3 tabular-nums">{formatDateTime(row.time)}</div>
@@ -1126,7 +1154,7 @@
       <TextInput multiline rows={3} bind:value={form.note} maxlength={500} />
     </Field>
 
-    {#if editing}
+    {#if editing && isVideoId(editing.streamID)}
       <a
         href={ytWatchUrl(editing.streamID)}
         target="_blank"

@@ -46,6 +46,9 @@ export default {
     filterColumn: 'Filter: {label}',
     clearColumnFilters: 'Clear column filters',
     columnFiltersActive: '{n} column filter(s) active',
+    compact: 'Compact',
+    compactHint: 'Compact rows: one line each, more rows per screen',
+    noVideo: 'No video',
     // Localized write-failure messages (dispatched by HTTP status; the backend's
     // English message is shown only as secondary technical detail)
     errValidation: 'Some values are invalid. Please fix the highlighted fields and try again.',

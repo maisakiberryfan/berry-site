@@ -13,6 +13,9 @@
   import Field from '../lib/table/Field.svelte'
   import TextInput from '../lib/table/TextInput.svelte'
   import Alert from '../lib/table/Alert.svelte'
+  import BiText from '../lib/table/BiText.svelte'
+  import DensityToggle from '../lib/table/DensityToggle.svelte'
+  import { density, COMPACT_ROW_H } from '../lib/table/density.svelte.js'
 
   import { t, getLang } from '../i18n.svelte.js'
   import { songlist } from '../api/store.svelte.js'
@@ -488,6 +491,10 @@
           {t('common.add')}
         </Button>
       {/if}
+      <!-- 緊湊顯示只作用在桌面表格（手機是卡片），所以手機不出這顆鈕 -->
+      {#if !isMobile}
+        <DensityToggle />
+      {/if}
       <DownloadMenu rows={view} cols={exportCols} basename="songlist" />
     {/snippet}
   </Toolbar>
@@ -496,7 +503,7 @@
     rows={view}
     columns={tableColumns}
     keyOf={(r) => r.songID}
-    rowHeight={64}
+    rowHeight={density.compact ? COMPACT_ROW_H : 64}
     mobileRowHeight={104}
     minWidth={820}
     {sort}
@@ -508,15 +515,15 @@
   >
     {#snippet cell(row, col)}
       {#if col.key === 'songName'}
-        <span class="truncate" title={row.songName || undefined}>{row.songName ?? '—'}</span>
-        {#if row.songNameEn}
-          <span class="truncate text-sm text-berry-fg-3" title={row.songNameEn}>{row.songNameEn}</span>
-        {/if}
+        <BiText main={row.songName} sub={row.songNameEn} compact={density.compact} fallback="—" />
       {:else if col.key === 'artist'}
-        <span class="truncate text-berry-fg-2" title={row.artist || undefined}>{row.artist ?? '—'}</span>
-        {#if row.artistEn}
-          <span class="truncate text-sm text-berry-fg-3" title={row.artistEn}>{row.artistEn}</span>
-        {/if}
+        <BiText
+          main={row.artist}
+          sub={row.artistEn}
+          compact={density.compact}
+          mainClass="text-berry-fg-2"
+          fallback="—"
+        />
       {:else}
         <span class="truncate text-berry-fg-2" title={row[col.key] || undefined}>
           {row[col.key] ?? ''}

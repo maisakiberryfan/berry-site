@@ -1,8 +1,8 @@
 {
-  "time": "2026-11-13T21:15:07+08:00",
+  "time": "2026-12-25T20:41:25+08:00",
   "msg": {
-    "zh": "音樂作品新增 11th Album『Dear xxx』與 SOUND VOLTEX 收錄曲「CAKE,Cake'n Cake!」；個人資料頭像與分享預覽卡更新為 11th 專輯視覺",
-    "en": "Discography now includes the 11th album \"Dear xxx\" and the SOUND VOLTEX track \"CAKE,Cake'n Cake!\"; profile avatar and link preview cards updated to the 11th album artwork",
-    "ja": "音楽作品に11thアルバム『Dear xxx』とSOUND VOLTEX収録曲「CAKE,Cake'n Cake!」を追加。プロフィールのアイコンとリンクプレビュー画像も11thアルバムのビジュアルに更新"
+    "zh": "歌曲列表與歌單新增「緊湊」顯示，一頁可以看到更多首（羅馬字照樣保留）",
+    "en": "Song List and Set List now have a \"Compact\" view that fits more rows on one screen (romaji is still shown)",
+    "ja": "楽曲リストとセットリストに「コンパクト」表示を追加（1画面に表示できる曲数が増えます。ローマ字表記はそのまま）"
   }
 }

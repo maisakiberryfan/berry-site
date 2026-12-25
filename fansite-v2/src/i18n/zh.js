@@ -47,6 +47,9 @@ export default {
     filterColumn: '篩選：{label}',
     clearColumnFilters: '清除欄位篩選',
     columnFiltersActive: '{n} 項欄位篩選生效中',
+    compact: '緊湊',
+    compactHint: '緊湊顯示：每筆只佔一行，一頁看得到更多',
+    noVideo: '無影片',
     // 寫入失敗的三語說明（依 HTTP status 分派；後端英文 message 只當次要的技術細節顯示）
     errValidation: '輸入內容有誤，請修正標示的欄位後再送出。',
     errNotFound: '找不到這筆資料，可能已被刪除；請重新載入頁面。',

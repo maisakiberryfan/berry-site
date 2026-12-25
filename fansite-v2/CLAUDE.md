@@ -107,6 +107,19 @@ BOOTH 商品頁（`https://booth.pm/ja/items/<id>.json` 有純文字曲目／cre
 ### 共用元件（src/lib/table/）
 `DataTable`（虛擬滾動＋欄位篩選列＋欄寬拖拉＋行尾動作欄）、`Drawer`、`Combobox`（id-based 選取，**無自由輸入**——需要自由輸入用 TextInput+datalist，見 SongList artist 欄）、`RowMenu`（⋯＋右鍵共用選單）、`SearchBox`（欄位語法＋?說明）。介面說明都在各檔頭註解。搜尋語法引擎在 `utils.js`（tokenize/matchesQuery——欄位別名表由各頁提供）。
 
+2026-12-25 加的幾樣：
+- **緊湊顯示**（`density.svelte.js`＋`DensityToggle`＋`BiText`）：歌曲列表與歌單的工具列有一顆「緊湊」鈕，把每列從兩行
+  （原文＋羅馬字）併成一行，列高 64→40（1440×900 下一屏 8 首→13 首）。偏好存 localStorage `tableDensity`、兩頁共用；
+  只作用在桌面表格，手機卡片不變、也不出這顆鈕。**羅馬字是並排、不是隱藏**——看不懂日文的訪客靠它認歌，
+  不可以為了省空間拿掉；欄位窄時「介面語言在讀的那一種」排前面優先完整（英文介面＝羅馬字在前），規則在 `BiText` 檔頭。
+  `DataTable` 在列高改變時會換算捲動位置，讓原本最上面那一列留在原位
+- **沒有影片的場次**（`lib/videoId.js` 的 `isVideoId`）：直播列表裡 `UNKNOW001`～`003` 這種自訂代號（影片早已不存在）
+  與歌單裡查無場次的列，不給 YouTube 連結、不載縮圖（縮圖位置顯示「無影片」）、選單不出「複製網址／在 YouTube 開啟」。
+  **之後凡是要連去 YouTube 或載縮圖的地方都先過 `isVideoId`**（`ytWatchUrl`／`safeYTLink`／`buildYTLink` 已內建，回 null 就不要渲染連結）
+- `FilterChips` 的 `scrollOnMobile`：選項多的頁面用（直播列表的 15 個分類），手機改單行左右滑、桌面照樣折行
+- 導覽列的三段寬度（<1024 漢堡／1024～1279 只留圖示／≥1280 全顯示）與為什麼這樣切，寫在 `Navbar.svelte` 檔頭；
+  改 `nav.js` 的文字後要在 1024 與 1280、三語各看一次有沒有折行
+
 ## 鐵則（違反過都出過事）
 
 1. **亮暗主題**：一律 berry tokens（`--berry-*`／`bg-berry-*`），**禁止硬編亮暗前提色**；app.css 的元素選擇器要包 `@layer base`（裸規則會蓋掉 Tailwind utility）

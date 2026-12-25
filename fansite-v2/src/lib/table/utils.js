@@ -465,8 +465,13 @@ export function parseYouTubeId(input) {
   return null
 }
 
+// 「是不是真的影片 ID」的判斷在 lib/videoId.js（資料層也要用，見該檔說明）
+import { isVideoId } from '../videoId.js'
+export { isVideoId }
+
+/** 沒有影片的場次（見 isVideoId）回 null，呼叫端據此不渲染連結 */
 export function ytWatchUrl(id) {
-  return id ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}` : null
+  return isVideoId(id) ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}` : null
 }
 
 /** 自家 S3 縮圖（CloudFront /tb/*；dev 直連線上站避免 proxy 轉發慢） */

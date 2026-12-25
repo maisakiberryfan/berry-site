@@ -46,6 +46,9 @@ export default {
     filterColumn: '絞り込み：{label}',
     clearColumnFilters: '列の絞り込みを解除',
     columnFiltersActive: '列の絞り込み {n} 件が有効',
+    compact: 'コンパクト',
+    compactHint: 'コンパクト表示：1件1行で、より多くの行を表示',
+    noVideo: '動画なし',
     // 書き込み失敗時のメッセージ（HTTP ステータスで振り分け。バックエンドの
     // 英語メッセージは技術的な補足としてのみ表示）
     errValidation: '入力内容に誤りがあります。表示された項目を修正してから送信してください。',

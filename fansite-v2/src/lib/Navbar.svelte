@@ -1,6 +1,16 @@
 <script>
   // 導覽列：品牌名 + 桌面下拉分組 / 手機 hamburger + 語言下拉選單 + 主題切換鈕
   // 版面原則：極簡、hairline、留白；顏色一律走 app.css 的 berry tokens，禁止硬編亮/暗前提色
+  //
+  // 寬度分三段（2026-12-25 重排；之前 768 與 1024 附近選單文字會折成兩行）：
+  //   < 1024（lg）      品牌名＋語言鈕＋主題鈕＋漢堡選單（分組與官方連結都收進漢堡面板）
+  //   1024 ~ 1279       分組下拉攤開；官方連結只留圖示、語言鈕只留地球圖示
+  //   ≥ 1280（xl）      再補上「官方」與目前語言的文字
+  // 三語的字數差很多（英文品牌名最長），斷點是照最寬的那一語訂的。兩道保險：
+  //   · 選單文字一律 whitespace-nowrap——放不下也不折行
+  //   · 品牌名是唯一可以被壓縮的元素（min-w-0＋truncate），其餘都 shrink-0，
+  //     所以真的放不下時是品牌名尾端出現刪節號，而不是整列撐破或折行
+  // 改 nav.js 的文字（加分組、改長標籤）後，請在 1024 與 1280 兩個寬度、三語各看一次。
   import { brand, groups, externalLinks } from '../nav.js'
   import { icons } from './icons.js'
   import { pickLabel, t, setLang, getLang, LANGS, LANG_LABELS } from '../i18n.svelte.js'
@@ -74,19 +84,19 @@
   <div class="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-4">
     <a
       href={brand.href}
-      class="mr-2 shrink-0 text-xl font-semibold tracking-tight no-underline"
+      class="mr-2 min-w-0 truncate text-xl font-semibold tracking-tight no-underline"
       style="color: var(--berry-brand)"
     >
       {pickLabel(brand)}
     </a>
 
-    <!-- 桌面：分組下拉 -->
-    <nav class="hidden items-center gap-0.5 md:flex">
+    <!-- 桌面（≥1024）：分組下拉 -->
+    <nav class="hidden shrink-0 items-center gap-0.5 lg:flex">
       {#each groups as group, i (group.label)}
         <div class="relative">
           <button
             type="button"
-            class="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xl text-berry-fg-2 transition-colors hover:bg-berry-bg-3 hover:text-berry-fg"
+            class="flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xl text-berry-fg-2 transition-colors hover:bg-berry-bg-3 hover:text-berry-fg"
             aria-expanded={openGroup === i}
             onclick={() => toggleGroup(i)}
           >
@@ -127,7 +137,7 @@
       {/each}
     </nav>
 
-    <div class="ml-auto flex items-center gap-1">
+    <div class="ml-auto flex shrink-0 items-center gap-1">
       <!-- 桌面：外部連結（icon-only 同現站；padding 撐出可點面積） -->
       <div class="mr-0.5 hidden items-center lg:flex">
         {#each externalLinks as link (link.href)}
@@ -141,8 +151,10 @@
             style={link.iconColor ? `color: ${link.iconColor}` : ''}
           >
             {@html icons[link.icon]}
-            <!-- 字級對齊左側分組鈕（text-xl），兩側視覺才一致 -->
-            {#if link.showLabel}<span class="text-xl">{pickLabel(link)}</span>{/if}
+            <!-- 字級對齊左側分組鈕（text-xl），兩側視覺才一致。文字 xl 才出現（見檔頭） -->
+            {#if link.showLabel}
+              <span class="hidden whitespace-nowrap text-xl xl:inline">{pickLabel(link)}</span>
+            {/if}
           </a>
         {/each}
       </div>
@@ -164,8 +176,8 @@
             <ellipse cx="12" cy="12" rx="4" ry="9" />
             <path d="M3.4 9h17.2M3.4 15h17.2" stroke-linecap="round" />
           </svg>
-          <!-- lg 才顯示語言文字：768~1023px 區間（英文介面）會把 navbar 撐到橫向溢出 -->
-          <span class="hidden lg:inline">{LANG_LABELS[getLang()]}</span>
+          <!-- 目前語言的文字 xl 才出現（見檔頭） -->
+          <span class="hidden whitespace-nowrap xl:inline">{LANG_LABELS[getLang()]}</span>
           <svg viewBox="0 0 24 24" class="size-3 opacity-60" aria-hidden="true">
             <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5"
               stroke-linecap="round" stroke-linejoin="round" />
@@ -221,10 +233,10 @@
         {/if}
       </button>
 
-      <!-- 手機 hamburger -->
+      <!-- 漢堡選單（<1024） -->
       <button
         type="button"
-        class="rounded-md p-1.5 text-berry-fg-2 transition-colors hover:bg-berry-bg-3 hover:text-berry-fg md:hidden"
+        class="rounded-md p-1.5 text-berry-fg-2 transition-colors hover:bg-berry-bg-3 hover:text-berry-fg lg:hidden"
         aria-expanded={mobileOpen}
         aria-label={t('common.menu')}
         onclick={() => (mobileOpen = !mobileOpen)}
@@ -241,9 +253,9 @@
     </div>
   </div>
 
-  <!-- 手機展開面板：分組攤平 -->
+  <!-- 漢堡展開面板（<1024）：分組攤平 -->
   {#if mobileOpen}
-    <div class="border-t border-berry-border bg-berry-bg px-4 pb-4 md:hidden">
+    <div class="border-t border-berry-border bg-berry-bg px-4 pb-4 lg:hidden">
       {#each groups as group (group.label)}
         <div class="mt-3">
           <div class="px-1 pb-1 text-sm uppercase tracking-wide text-berry-fg-3">

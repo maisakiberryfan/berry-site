@@ -144,6 +144,24 @@
     return () => ro.disconnect()
   })
 
+  // 列高改變（切換緊湊顯示、視窗跨過手機斷點）時，讓原本排在最上面的那一列留在最上面。
+  // 不換算的話 scrollTop 的像素值不變、對到的列卻差了一大截，看起來像被丟到別的地方。
+  // 表頭 sticky 在捲動容器裡、本身佔內容高度，所以「最上面那一列的序號」就是 scrollTop / 列高。
+  // ⚠️ 必須寫在下面那個「夾回合法範圍」的 effect 之前：先夾再換算會多縮一次。
+  let lastRowH = 0
+  $effect(() => {
+    const h = rowH
+    untrack(() => {
+      const el = scroller
+      if (el && lastRowH && h !== lastRowH && el.scrollTop > 0) {
+        const next = Math.round((el.scrollTop / lastRowH) * h)
+        el.scrollTop = next
+        scrollTop = next
+      }
+      lastRowH = h
+    })
+  })
+
   // 列數變少（篩選）時把捲動位置夾回合法範圍，避免停在空白區
   $effect(() => {
     const el = scroller

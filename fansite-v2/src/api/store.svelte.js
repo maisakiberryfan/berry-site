@@ -24,6 +24,7 @@ import {
   createStore,
 } from 'idb-keyval'
 import { ApiError, apiGet, apiPost, fetchSnapshot } from './client.js'
+import { isVideoId } from '../lib/videoId.js'
 
 /* ========================= IndexedDB（可用性降級） ========================= */
 
@@ -1175,15 +1176,27 @@ export const setlistJoined = {
 
 /* ========================= 寫入後的列組裝 helper ========================= */
 
-/** YTLink：startTime 為 null 時後端 VIEW 可能給不完整的值，這裡自行組一份安全的 */
+/**
+ * YTLink：startTime 為 null 時後端 VIEW 可能給不完整的值，這裡自行組一份安全的。
+ * 沒有影片的場次（佔位代號，見 lib/videoId.js）回 null。
+ */
 export function buildYTLink(streamID, startTime) {
-  if (!streamID) return null
+  if (!isVideoId(streamID)) return null
   const base = `https://www.youtube.com/watch?v=${encodeURIComponent(streamID)}`
   return Number.isFinite(startTime) && startTime != null ? `${base}&t=${startTime}` : base
 }
 
-/** 渲染前檢查（SPEC-api §1）：非 https 開頭一律不當連結用 */
+/**
+ * 渲染前檢查（SPEC-api §1）：非 https 開頭一律不當連結用。
+ *
+ * **沒有影片的場次回 null**，呼叫端據此不渲染連結。兩種情況：
+ *   · 佔位代號（UNKNOW001 這種，不是 11 碼）——有場次資料但影片不存在
+ *   · time 為 null——歌單掛在一個查無場次的代號上（不留檔場；代號本身可能剛好 11 碼，
+ *     所以不能只看代號形狀）
+ * 後端 VIEW 對這些列照樣組得出 YTLink 字串，所以判斷要擺在採用它之前。
+ */
 export function safeYTLink(row) {
+  if (!isVideoId(row?.streamID) || row?.time == null) return null
   const link = row?.YTLink
   return typeof link === 'string' && link.startsWith('https://') ? link : buildYTLink(row?.streamID, row?.startTime)
 }
