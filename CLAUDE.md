@@ -420,7 +420,18 @@ CF 備用站的 `entry-worker.js` 有對應的一份（惡意路徑 404／SPA �
 
 ### 縮圖系統
 
-- 新影片透過 `runAutoUpdate` / PubSub 自動下載到 S3（`src/utils/thumbnail.js`）
+- 新影片透過 `runAutoUpdate` / PubSub 自動下載到 S3（`src/utils/thumbnail.js`）；每日排程另外重刷近 14 天的
+  （VT 換圖），直播結束時再刷一次。上傳前先對 bucket 做 HeadObject 比對指紋，沒變就不重傳
+- ⚠️ **後端角色要有縮圖 bucket 的 `s3:ListBucket`**（`template.yaml`）。沒有的話，S3 對「不存在的物件」
+  回 403 而不是 404，程式分不出「還沒傳過」和「出錯了」，新影片的縮圖會**全部被跳過**。
+  2026-08-15～12-25 實際發生：8/14 把「HeadObject 出任何錯都當成第一次上傳」收緊成「只有 404 才上傳」，
+  而角色從來沒有這項權限（收緊之前是每輪都重傳，所以看不出來）。四個多月沒人發現——
+  訪客端會退回 YouTube 的圖，後端只留下一行 WARN
+- 出問題時怎麼看：log 找 `[THUMBNAIL] HeadObject 失敗`（訊息裡有 HTTP 狀態碼），
+  或直接開最近一支影片的 `/tb/{id}.jpg`（200＝有存進去，403＝沒有）
+- 補洞：`scripts/backfill-thumbnails.mjs`（預設只列出缺哪些，加 `--apply` 才寫入；用自己的 AWS CLI 身分、
+  不經後端）。每日排程只回頭看 14 天，更早缺的要靠它
+- 測試：`node scripts/test-thumbnail.mjs`（不連網；範本裡那條權限也一起檢查）
 - 前端以 `/tb/{id}.jpg` 取圖，載入失敗改用 YouTube CDN（`fansite-v2/src/lib/table/utils.js` 的 `ytThumbUrl()`）
 - 小於 5KB 視為 YouTube 預設佔位圖，跳過上傳
 - **CF 備用站沒有縮圖 bucket**：`entry-worker.js` 把 `/tb/{11 碼}.jpg` 直接 302 到
@@ -516,6 +527,36 @@ sam build && sam local start-api --port 3001 --env-vars .env.json
 - ⚠️ 之後若再建一個接同一支 API 的 CloudFront（測試站之類），它的 API origin 也要帶同一個
   `X-Origin-Verify`，否則該站只能讀不能寫
 - 測試：`node scripts/test-origin-verify.mjs`（不連網）
+
+### API 節流（2026-12-25）
+- 主站的 HTTP API 設了全站節流：**每秒 10 次、瞬間最多 40 次**（`template.yaml` 的 `BerryHttpApi` →
+  `DefaultRouteSettings`），超過回 429 `{"message":"Too Many Requests"}`。沒設的話是帳號預設的
+  每秒 10,000 次；端點在公開 repo 裡，這是請求費的兜底上限
+- **不分路徑、不分訪客**：這支 API 只有兩條萬用路由（`ANY /{proxy+}`、`ANY /`），HTTP API 也沒有
+  依來源限速的功能，所以 `/api`、`/webhook`、`/trigger-*`、`/health` 共用同一個額度。
+  官方文件寫明節流是盡力而為的目標值，不是硬上限
+- 和應用層限流（`src/app.js` 的 `RATE_TIERS`：每個訪客每分鐘 N 次，只管寫入與觸發端點）是兩層。
+  **讀取的 429 一定來自這一層**；寫入的 429 兩層都有可能
+- 配套——少了任何一個，節流就會讓那一處變脆：
+  - 前端 `fansite-v2/src/api/client.js`：GET／HEAD 遇 429 退避重試（寫入的 429 不重試）；
+    重試間隔帶隨機係數，否則同時被拒的人會在同一刻重試、再撞一次。
+    測試：`npm --prefix fansite-v2 run test:client`（不連網）
+  - 部署時的快照腳本 `fansite-v2/scripts/fetch-snapshot.mjs`：429／502／503／504 退避重試。
+    沒有重試的話，一個 429 就讓整輪 exit 1、CI 跳過快照同步
+  - 不必改的：歌單比對 Lambda 抓主站 API 本來就有重試；排程與快照 cron 是直接 invoke／內部調用，
+    不經這一層
+- 數值依據：約 60 天的實際流量，最忙的單秒 16 次、10 秒 34 次、1 分鐘 102 次，套上這組都不會被擋。
+  **要調就改範本那兩個數字再部署**（兩個值一起設）。刻意寫死、不做成部署參數——
+  參數的 Default 對既有 stack 不生效（比對服務的記憶體設定踩過）。
+  訪客變多、或 log 開始出現讀取的 429 時再放寬
+- 另一道牆是帳號的 Lambda 同時執行數上限（帳號內所有函式共用；新帳號的配額可能遠低於預設的 1,000，
+  `aws lambda get-account-settings` 可查）。滿了的請求由 API Gateway 回 **503**（不是 429），
+  前端對 5xx 本來就會重試。這個上限同時是 Lambda 費用的上限，申請調高會連帶放大最壞帳單
+- 節流只管得到 API Gateway 之後的費用，CloudFront 那一段的請求費與流量費不在範圍內
+- CF 備用站與單機路線沒有這一層，那兩條路上只有應用層限流
+- ⚠️ 本機 `npm run dev`（5173）的 `/api` 代理到正式站，吃的是同一個額度：`fansite-v2/public/data/`
+  沒有快照時，每重載一次歌單頁就向正式站逐月抓七十幾個請求。要反覆重載先跑 `npm run snapshot`，
+  或改用 `dev:testdb`
 
 ### Hyperdrive
 - 使用 `connection.query()` 替代 `connection.execute()`（COM_STMT_PREPARE 限制）
@@ -614,6 +655,8 @@ sam build && sam local start-api --port 3001 --env-vars .env.json
 
 | 版本 | 日期 | 主要更新 |
 |------|------|----------|
+| v3.19 | 2026-12-25 | 修復新影片縮圖存不進 S3（2026-08-15 起全部被跳過）：後端角色補上縮圖 bucket 的 `s3:ListBucket`——沒有它，「物件不存在」會回 403 而不是 404，被 8/14 加的判斷當成出錯而跳過；HeadObject 失敗的警告補上 HTTP 狀態碼；新增 `scripts/test-thumbnail.mjs`（不連網，連範本的權限一起檢查）與補洞用的 `scripts/backfill-thumbnails.mjs` |
+| v3.18 | 2026-12-25 | 主站 API 加全站節流（API Gateway 每秒 10 次／瞬間最多 40 次，超過回 429；原本是帳號預設的每秒 10,000 次）；配套：前端讀取遇 429 退避重試、重試間隔加隨機係數，部署時的快照腳本遇 429／502／503／504 退避重試；四個列表頁的「寫入太頻繁」訊息改成兩種 429 都適用的說法；新增 `npm run test:client`（前端重試規則的測試，不連網） |
 | v3.17 | 2026-11-14 | 後端寫入只收經 CloudFront 的請求（`isDirectOriginWrite`，需設 `ORIGIN_VERIFY_SECRET`、未設不啟用、讀取不擋）；wiki 對照抓取失敗時重試一次（頁面 3.7MB，對方冷的時候第一次會超過 15 秒）；新增 `LICENSE`（The Unlicense，僅涵蓋程式碼）；前端三處表單下拉選單接上欄位標籤、表格工具的空值判斷收成 `isEmptyValue`；移除後端已無使用處的 GitHub token 部署參數（`GithubToken`／`GH_PAT_TOKEN`，使用它的功能早已換成靜態 changelog） |
 | v3.16 | 2026-11-14 | 舊前端自 repo 移除：`fansite/` 底下的 jQuery＋Tabulator 程式、建置設定與舊頁面全部刪除，只留 `img/`、`pages/history.md`、`changelog.json` 三樣內容（路徑不變）；`entry-dev.js` 改為重用 `entry-worker.js` 的 fetch 並 serve `fansite-v2/dist`；本檔的前端章節改寫為現況摘要，細節一律以 `fansite-v2/CLAUDE.md` 為準。下表更早的列提到的 `fansite/assets/…`、`tool.js`、Select2、Tabulator 等都是當時的舊前端，檔案已不在 repo 內 |
 | v3.15 | 2026-11-14 | YouTube 通知回呼防護（第一階段）：回呼網址改為 `<設定值>/<key>`（key 由 TRIGGER_TOKEN 算出，`src/utils/pubsub.js`），key 不符 404；續訂只訂新路徑、未設 `TRIGGER_TOKEN` 也跳過；沒有 key 的舊路徑以 `LEGACY_PUBSUB_PATH_ENABLED` 暫時保留，待舊訂閱過期並確認新路徑收得到通知後關閉 |
@@ -636,4 +679,4 @@ sam build && sam local start-api --port 3001 --env-vars .env.json
 | v2.8 | 2026-01-20 | Analytics SQL 小幫手 |
 | v2.7 | 2025-12-29 | 多語言優化、GitHub commit 代理 |
 
-**最後更新**：2026-11-14
+**最後更新**：2026-12-25

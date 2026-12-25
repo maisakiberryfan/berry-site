@@ -6,6 +6,11 @@
  * MD5（HeadObject ETag＝單次 PUT 的 MD5，免下載整檔），變了才重新上傳並
  * invalidate CloudFront（/tb/* 快取 7 天，不清的話訪客最長一週看舊圖）。
  *
+ * ⚠️ 權限前提：執行角色除了物件的 GetObject／PutObject，還要有 **bucket 的 s3:ListBucket**
+ * （template.yaml）。沒有它，S3 對「不存在的物件」回 403 而不是 404，下面的 HeadObject 就分不出
+ * 「還沒傳過」和「出錯了」，新影片的縮圖會全部被跳過——2026-08-15～12-25 實際發生過，
+ * 四個月沒人發現，因為訪客端會退回 YouTube 的圖、這裡只留下一行 WARN。
+ *
  * 批次模式（`{ defer: true }`）：換圖的 path 先累積在模組層，由呼叫端在整批跑完後
  * 呼叫 flushThumbnailInvalidations() 發**一次** `/tb/*` invalidation。近 14 天兜底重刷
  * 一輪可能有十幾支換圖，逐支各發一次會把免費額度（1000 path/月）當柴燒。
@@ -80,7 +85,11 @@ export async function saveThumbnail(streamID, env, { defer = false } = {}) {
     const status = err?.$metadata?.httpStatusCode
     const notFound = code === 'NotFound' || code === 'NoSuchKey' || status === 404
     if (!notFound) {
-      console.warn(`[THUMBNAIL] HeadObject 失敗（跳過本支，非首傳）: ${streamID} - ${code || err?.message}`)
+      // HEAD 的錯誤沒有內容，SDK 給的名稱常常只有 "Unknown"——狀態碼才是線索，一定要印出來
+      const hint = status === 403
+        ? '（角色若沒有這個 bucket 的 s3:ListBucket，「物件不存在」也會回 403）'
+        : ''
+      console.warn(`[THUMBNAIL] HeadObject 失敗（跳過本支，非首傳）: ${streamID} - HTTP ${status ?? '?'} ${code || err?.message}${hint}`)
       return false
     }
   }

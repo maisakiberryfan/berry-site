@@ -94,7 +94,7 @@
       songMissingRows: '請先選擇曲目：第 {n} 首（每列都必須指定歌曲）',
       timeInvalidRows: '時間格式無效或超出範圍：第 {n} 首（例：1:23:45、23:45 或 5025，上限 100 小時）',
       listSep: '、',
-      rateLimited: '寫入太頻繁（每分鐘 30 次上限），請稍候再試。',
+      rateLimited: '目前請求太多，請稍候再試（寫入上限為每分鐘 30 次）。',
       discardTitle: '放棄未儲存的變更？',
       discardMessage: '表單有尚未儲存的修改，關閉後將遺失。',
       discardOk: '關閉不儲存',
@@ -180,7 +180,7 @@
       timeInvalidRows:
         'Invalid or out-of-range time on track {n} (e.g. 1:23:45, 23:45 or 5025; max 100 hours)',
       listSep: ', ',
-      rateLimited: 'Too many writes (30/min limit). Please retry shortly.',
+      rateLimited: 'Too many requests right now. Please retry shortly (writes are limited to 30/min).',
       discardTitle: 'Discard unsaved changes?',
       discardMessage: 'The form has unsaved edits that will be lost.',
       discardOk: 'Close without saving',
@@ -271,7 +271,7 @@
       timeInvalidRows:
         '時間の形式が無効または範囲外です：{n} 曲目（例：1:23:45、23:45、5025／上限 100 時間）',
       listSep: '、',
-      rateLimited: '書き込みが多すぎます（毎分30回）。少し待って再試行してください。',
+      rateLimited: 'リクエストが集中しています。少し待って再試行してください（書き込みは毎分30回まで）。',
       discardTitle: '未保存の変更を破棄しますか？',
       discardMessage: '保存していない編集内容が失われます。',
       discardOk: '保存せずに閉じる',

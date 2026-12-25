@@ -146,6 +146,9 @@ row：`{"aliasID":80,"aliasType":"title|artist","canonicalName":"...","aliasValu
 ## 8. Rate limit 與寫入注意
 
 - 寫入（非 GET）30 次/分鐘/IP；parse-setlist、text-to-sql 5 次/分鐘。429 `{"error":"Too many requests"}`
+- 全站節流（主站的 API Gateway，2026-12-25）：每秒 10 次、瞬間最多 40 次，**所有請求共用、不分 IP**，
+  讀取也算。429 的 body 是 `{"message":"Too Many Requests"}`（形狀和上一條不同）。
+  client 對 GET／HEAD 的 429 會自動退避重試，寫入的 429 不重試（交給使用者再按一次）
 - **編輯 UI 不可做逐鍵自動儲存**——drawer 表單「儲存」一次送出正合適
 - 所有 POST/PUT/PATCH 必帶 `Content-Type: application/json`（缺了會 500 INTERNAL_ERROR）
 - 一般 CRUD 不需 X-Trigger-Token

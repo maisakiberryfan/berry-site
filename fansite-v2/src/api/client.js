@@ -13,7 +13,7 @@ const BASE_URL = ''
 const DEFAULT_TIMEOUT = 30_000
 const READ_RETRIES = 3 // GET/HEAD：首次之外最多再試 3 次
 const WRITE_RETRIES = 0 // 其餘 method：預設不重試（理由見 defaultRetriesFor）
-const RETRY_BASE_DELAY = 400 // 遞增：400 / 800 / 1200ms
+const RETRY_BASE_DELAY = 400 // 第 n 次重試前等 400·n ms，再乘 0.5～1.5 的隨機係數（見 retryDelay）
 const SNAPSHOT_TIMEOUT = 5_000 // 靜態快照：抓不到就走 API，不值得等滿 30s
 
 export class ApiError extends Error {
@@ -104,6 +104,30 @@ function defaultRetriesFor(method) {
 }
 
 /**
+ * 第 attempt 次重試（1 起算）前的等待：400·n ms × 隨機 0.5～1.5。
+ *
+ * 隨機係數不是裝飾：後端同時能處理的請求數有上限（滿了回 503），API Gateway 另有全站節流
+ * （回 429）。一批人同時被拒之後若在同一時刻重試，只會原班人馬再撞一次；錯開才擠得進去。
+ */
+function retryDelay(attempt) {
+  return RETRY_BASE_DELAY * attempt * (0.5 + Math.random())
+}
+
+/**
+ * 「讀取被節流」——4xx 裡唯一值得重試的情況。
+ *
+ * 讀取在後端應用層不限流（src/app.js 的 RATE_TIERS 只管寫入與觸發端點），所以 GET／HEAD
+ * 拿到的 429 來自 API Gateway 的全站節流（template.yaml 的 DefaultRouteSettings）：
+ * 是暫時性的，等一下就有額度。
+ *
+ * 寫入的 429 不算：它多半是應用層的每分鐘上限，等幾百毫秒不會過，交給使用者稍後再按一次
+ * （各頁的 rateLimited 訊息）。呼叫端顯式傳了 `retries` 的寫入也一樣不重試 429。
+ */
+function isThrottledRead(status, method) {
+  return status === 429 && (method === 'GET' || method === 'HEAD')
+}
+
+/**
  * 低階請求。回傳 { data, etag, notModified, status, raw }。
  *
  * @param {string} path      以 / 開頭的路徑，例如 '/api/songlist'
@@ -114,7 +138,8 @@ function defaultRetriesFor(method) {
  * @param {object} [options.headers]
  * @param {number} [options.timeout=30000]
  * @param {number} [options.retries]       省略＝GET/HEAD 3 次、其餘 0 次（見 defaultRetriesFor）。
- *                                         4xx 一律不重試
+ *                                         4xx 不重試，唯一例外是 GET/HEAD 的 429
+ *                                         （見 isThrottledRead）
  * @param {AbortSignal} [options.signal]
  */
 export async function request(path, options = {}) {
@@ -149,7 +174,7 @@ export async function request(path, options = {}) {
   let lastError = null
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    if (attempt > 0) await sleep(RETRY_BASE_DELAY * attempt)
+    if (attempt > 0) await sleep(retryDelay(attempt))
     if (callerSignal?.aborted) throw new ApiError('Request aborted', { code: 'ABORTED' })
 
     const controller = new AbortController()
@@ -207,9 +232,10 @@ export async function request(path, options = {}) {
 
     if (!res.ok) {
       const err = toApiError(res.status, parsed, res.statusText)
-      if (res.status >= 400 && res.status < 500) throw err // 4xx 不重試
+      // 4xx 不重試；唯一例外是讀取被節流（429）
+      if (res.status >= 400 && res.status < 500 && !isThrottledRead(res.status, method)) throw err
       lastError = err
-      continue // 5xx 重試
+      continue // 5xx、讀取的 429 → 重試
     }
 
     // 200 但信封標記失敗（aliases / yt 群組會出現）

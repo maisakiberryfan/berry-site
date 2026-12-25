@@ -183,6 +183,11 @@ repo 根目錄的 `docker-compose.yml` 會起三個容器：網站、MariaDB、�
   只用在 AWS 路線；單機路線不要設（前面的代理不會帶驗證值，設了所有寫入都會被拒）。
 - `TRIGGER_TOKEN`：手動觸發端點與 YouTube 通知簽章都靠它，務必設。
 
+另外有一道不用設定的保護：主站的 API 有全站節流（每秒 10 次、瞬間最多 40 次，所有請求共用），
+寫在 `template.yaml` 的 `BerryHttpApi`。它是請求費的兜底上限，超過的請求會收到 429，前端讀取時會自己重試。
+訪客變多、或 log 開始出現讀取的 429 時，把那兩個數字調大再 push 就好；
+為什麼是這組數字、它管不到哪些費用，見 CLAUDE.md 的「API 節流」。
+
 **備用站（Cloudflare，可以不做）**
 
 - 建一個 Hyperdrive 指向你的資料庫，`id` 填進 `wrangler.toml`，並**關閉 query cache**

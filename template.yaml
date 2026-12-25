@@ -138,6 +138,13 @@ Resources:
                 - s3:PutObject
                 - s3:GetObject
               Resource: !Sub "${ThumbnailBucket.Arn}/*"
+            # ⚠️ 這一條不能少。沒有 bucket 的 ListBucket 時，S3 對「不存在的物件」回 403 而不是 404，
+            # saveThumbnail 就分不出「還沒傳過」和「權限／限流出錯」，新影片的縮圖會全部被跳過
+            # （2026-08-15～12-25 實際發生，見 CLAUDE.md「縮圖系統」）。這個 bucket 裡只有公開的縮圖。
+            # 不要加 s3:prefix 之類的條件：HEAD 請求不帶那些條件鍵，加了等於沒給。
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt ThumbnailBucket.Arn
             - Effect: Allow
               Action: cloudfront:CreateInvalidation
               Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${CfDistributionId}"
@@ -265,6 +272,19 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
+      # 全站節流：每秒 10 次、瞬間最多 40 次，超過回 429。
+      # 所有路由（/api、/webhook、/trigger-*、/health）共用同一個額度——這支 API 只有兩條
+      # 萬用路由，HTTP API 也沒有「依來源限速」的功能，所以不分路徑、不分訪客。
+      # 沒設的話是帳號預設的每秒 10,000 次；端點在公開 repo 裡，這是請求費的兜底上限
+      # （比對服務那一支同理，見 lambda/setlist-matcher/template.yaml）。
+      # 數值依據（2026-12）：約 60 天的實際流量，最忙的單秒 16 次、10 秒 34 次、1 分鐘 102 次，
+      # 套上這組都不會被擋；一位回訪者整批補抓歌單（約 76 個請求、3～4 秒）也大致容得下。
+      # 配套：前端讀取遇 429 會退避重試（fansite-v2/src/api/client.js），部署時的快照腳本亦同
+      # （fansite-v2/scripts/fetch-snapshot.mjs）；排程與快照 cron 不經這一層。
+      # 要調就直接改下面兩個數字再部署（兩個值要一起設）；細節見 CLAUDE.md「API 節流」。
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 40
       CorsConfiguration:
         AllowOrigins:
           - !Sub "https://${DomainName}"

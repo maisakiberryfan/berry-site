@@ -290,7 +290,7 @@ curl -H "If-None-Match: \"abc123\"" https://m-b.win/api/songlist
 
 ### 注意事項
 
-- 請合理使用，避免高頻率請求
+- 請合理使用，避免高頻率請求。API 有全站節流（每秒 10 次、瞬間最多 40 次，所有人共用），超過回 429，請等一下再試
 - 寫入端點（POST/PUT/DELETE）有 rate limiting 保護
 - 資料來源為非官方整理，可能有錯誤或遺漏
 

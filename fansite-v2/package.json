@@ -9,6 +9,7 @@
     "build": "vite build && node scripts/generate-og-html.mjs",
     "og:generate": "node scripts/generate-og-html.mjs",
     "check:routes": "node scripts/check-routes.mjs",
+    "test:client": "node scripts/test-client-retry.mjs",
     "preview": "vite preview",
     "snapshot": "node scripts/fetch-snapshot.mjs"
   },

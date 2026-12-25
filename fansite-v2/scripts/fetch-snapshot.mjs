@@ -20,7 +20,8 @@
 // 失敗語意：單檔失敗不中斷（其餘檔案照產），但整支以 exit code 1 結束——CI 據此
 // 判斷「這批快照不完整」，跳過同步／不覆蓋線上既有的完整快照（AWS 側的
 // `aws s3 sync --delete` 尤其依賴這點：壞快照若靜默 exit 0，S3 的 /data/ 會被清空）。
-// 逐月之間 sleep 200ms 禮貌節流。
+// 逐月之間 sleep 200ms 禮貌節流。後端暫時拒絕（429／502／503／504）會退避重試，
+// 重試用盡才算該檔失敗（見 fetchWithRetry）。
 
 import { mkdir, writeFile, readdir, unlink, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -33,17 +34,41 @@ const OUT_DIR = fileURLToPath(new URL('../public/data/', import.meta.url))
 const THROTTLE_MS = 200
 const TIMEOUT_MS = 60_000
 
+// 「後端暫時說不」的狀態碼與重試前的等待（各乘 0.5～1.5 的隨機係數）
+const RETRY_STATUS = new Set([429, 502, 503, 504])
+const RETRY_DELAYS_MS = [1000, 2000, 4000]
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 let failures = 0
 
+/**
+ * fetch ＋後端暫時拒絕時的退避重試。回傳最後一次的 Response（成功或重試用盡）。
+ *
+ *   429  API Gateway 的全站節流（template.yaml 的 DefaultRouteSettings）
+ *   503  後端同時處理數滿了
+ *   502／504  閘道的暫時性錯誤
+ * 都是等一下就會過的狀況。不重試的話，一個 429 就讓整輪判失敗、CI 跳過快照同步，
+ * 線上快照停在舊版。
+ *
+ * 其餘狀態碼（404、500…）照舊立刻失敗——那是真的壞了，重試只會拖時間。
+ * 連線層的錯誤（連不上、逾時）也不重試：逾時是 60 秒，重試三次會把 CI 卡上好幾分鐘。
+ */
+async function fetchWithRetry(url, init = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) })
+    if (!RETRY_STATUS.has(res.status) || attempt >= RETRY_DELAYS_MS.length) return res
+    await res.body?.cancel() // 不讀內容，把連線還回去
+    const wait = Math.round(RETRY_DELAYS_MS[attempt] * (0.5 + Math.random()))
+    console.warn(`  … HTTP ${res.status}，${wait}ms 後重試（${attempt + 1}/${RETRY_DELAYS_MS.length}）— ${url}`)
+    await sleep(wait)
+  }
+}
+
 /** 抓 JSON 並解包信封（{data} / {success,data} / ad-hoc） */
 async function fetchJson(pathname) {
   const url = BASE + pathname
-  const res = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  })
+  const res = await fetchWithRetry(url, { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} — ${url}`)
   const body = await res.json()
   if (body && typeof body === 'object' && body.success === false) {
@@ -94,7 +119,7 @@ async function snapshot(file, pathname, { expectArray = false, transform } = {})
 async function snapshotRaw(file, pathname) {
   const url = STATIC_BASE + pathname
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const res = await fetchWithRetry(url)
     if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} — ${url}`)
     const text = await res.text()
     if (!text.trim()) throw new Error(`空內容 — ${url}`)

@@ -13,7 +13,12 @@ npm run dev:testdb   # :5175，/api 代理本地後端 8788（entry-dev.js + 測
 npm run snapshot     # 從 production API 抓資料快照 → public/data/（build 前要跑）
 npm run build        # 純靜態產物 → dist/（＝vite build ＋ 產 dist/og/*.html，見下方 OG 節）
 npm run check:routes # 路由／OG 白名單五份一致性檢查（改路由或加專輯後跑）
+npm run test:client  # API client 重試規則的測試（不連網；改 src/api/client.js 的重試後跑）
 ```
+
+⚠️ `npm run dev` 打的是正式站的 API，而正式站有全站節流（每秒 10 次，見根 CLAUDE.md「API 節流」）。
+`public/data/` 沒有快照時，每重載一次歌單頁就向正式站逐月抓七十幾個請求——
+要反覆重載或清快取測試，先跑一次 `npm run snapshot`。
 
 部署到獨立站台（獨立 CloudFront，與 git 無關；原 demo 站 v3.m-b.win 的網域已於 2026-11 停用，留作參考）：
 ```bash
@@ -97,7 +102,7 @@ BOOTH 商品頁（`https://booth.pm/ja/items/<id>.json` 有純文字曲目／cre
 （`roleKey` 有新類型時補 `guestRole` 三語）。建檔成果一律人確認後才 commit。
 
 ### API 契約
-`SPEC-api.md` 是唯一依據（三套回應信封、ETag 範圍、rate limit 30 寫入/分）。要點：POST /api/setlist 必帶 `X-Source: user`（client.js 已自動）；編輯 UI 一律「一次儲存」不做逐鍵送出；批次操作用單一陣列 POST（算 1 次限流）。
+`SPEC-api.md` 是唯一依據（三套回應信封、ETag 範圍、rate limit 30 寫入/分）。要點：POST /api/setlist 必帶 `X-Source: user`（client.js 已自動）；編輯 UI 一律「一次儲存」不做逐鍵送出；批次操作用單一陣列 POST（算 1 次限流）。429 有兩種來源：應用層的寫入限流，與主站 API Gateway 的全站節流（讀取也算）。`client.js` 對 GET／HEAD 的 429 會退避重試、寫入的不重試；重試間隔帶隨機係數（`retryDelay`），拿掉會讓同時被拒的人在同一刻重試。
 
 ### 共用元件（src/lib/table/）
 `DataTable`（虛擬滾動＋欄位篩選列＋欄寬拖拉＋行尾動作欄）、`Drawer`、`Combobox`（id-based 選取，**無自由輸入**——需要自由輸入用 TextInput+datalist，見 SongList artist 欄）、`RowMenu`（⋯＋右鍵共用選單）、`SearchBox`（欄位語法＋?說明）。介面說明都在各檔頭註解。搜尋語法引擎在 `utils.js`（tokenize/matchesQuery——欄位別名表由各頁提供）。
