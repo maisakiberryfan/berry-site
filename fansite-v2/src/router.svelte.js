@@ -41,6 +41,7 @@ export const ROUTES = [
   '/clothes/:id',
   '/discography',
   '/discography/:id',
+  '/events',
 ]
 
 /** 動態段後綴——目前只有一種形狀（單層 `/:id`），比對邏輯照此假設寫 */

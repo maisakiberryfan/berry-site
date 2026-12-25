@@ -70,6 +70,7 @@ export default {
     history: '沿革',
     clothes: '衣装',
     discography: 'ディスコグラフィ',
+    events: 'イベント出演',
     notFound: 'ページが見つかりません',
   },
   field: {

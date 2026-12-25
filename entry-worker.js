@@ -78,7 +78,8 @@ const SPA_ROUTES = new Set([
   '/profile',
   '/history',
   '/clothes',
-  '/discography'
+  '/discography',
+  '/events'
 ])
 
 // 動態段路由（詳細頁 path 化，2026-08-14）：`/clothes/20260611`、`/discography/rebirthr`。

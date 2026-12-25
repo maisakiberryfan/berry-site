@@ -1,8 +1,8 @@
 {
-  "time": "2026-12-25T20:41:25+08:00",
+  "time": "2026-12-25T23:02:46+08:00",
   "msg": {
-    "zh": "歌曲列表與歌單新增「緊湊」顯示，一頁可以看到更多首（羅馬字照樣保留）",
-    "en": "Song List and Set List now have a \"Compact\" view that fits more rows on one screen (romaji is still shown)",
-    "ja": "楽曲リストとセットリストに「コンパクト」表示を追加（1画面に表示できる曲数が増えます。ローマ字表記はそのまま）"
+    "zh": "新增「站外演出」頁，收錄沒有 YouTube 影片的實體活動與外部 Live 的歌單",
+    "en": "Added a \"Live Events\" page with set lists from in-person events and other shows that have no YouTube video",
+    "ja": "「イベント出演」ページを追加しました。YouTube に動画が残っていないリアルイベントや外部ライブのセットリストをまとめています"
   }
 }

@@ -14,6 +14,7 @@
   import History from './pages/History.svelte'
   import Clothes from './pages/Clothes.svelte'
   import Discography from './pages/Discography.svelte'
+  import Events from './pages/Events.svelte'
   import NotFound from './pages/NotFound.svelte'
 
   startRouter()
@@ -34,6 +35,7 @@
     '/clothes/:id': Clothes,
     '/discography': Discography,
     '/discography/:id': Discography,
+    '/events': Events,
   }
 
   const Current = $derived(PAGES[route.pattern] ?? NotFound)

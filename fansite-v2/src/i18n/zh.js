@@ -70,6 +70,7 @@ export default {
     history: '沿革',
     clothes: '服裝',
     discography: '音樂作品',
+    events: '站外演出',
     notFound: '找不到頁面',
   },
   field: {

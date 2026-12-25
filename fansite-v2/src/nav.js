@@ -32,6 +32,7 @@ export const groups = [
       { label: '歌曲列表', labelEn: 'Song List', labelJa: '楽曲リスト', href: '/songlist' },
       { label: '直播列表', labelEn: 'Stream List', labelJa: '配信リスト', href: '/streamlist' },
       { label: '歌單', labelEn: 'Set List', labelJa: 'セットリスト', href: '/setlist' },
+      { label: '站外演出', labelEn: 'Live Events', labelJa: 'イベント出演', href: '/events' },
       { label: '別名', labelEn: 'Aliases', labelJa: 'エイリアス', href: '/aliases' },
       { divider: true },
       { label: '分析', labelEn: 'Analytics', labelJa: '分析', href: '/analytics' },

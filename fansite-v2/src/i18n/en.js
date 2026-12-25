@@ -70,6 +70,7 @@ export default {
     history: 'History',
     clothes: 'Clothes',
     discography: 'Discography',
+    events: 'Live Events',
     notFound: 'Page not found',
   },
   field: {

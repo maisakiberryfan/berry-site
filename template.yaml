@@ -426,7 +426,7 @@ Resources:
           // ROUTES；另有 App.svelte 的 PAGES 與 entry-worker.js 的 SPA_ROUTES）。
           // 陣列元素一律小寫，比對前把路徑轉小寫：URL 路徑大小寫敏感，`/SetList` 原本
           // 不會被 rewrite → 直接吃 S3 的 404（站內點得到、手打網址卻壞掉）。
-          var spaRoutes = ['/', '/profile', '/history', '/clothes', '/discography', '/songlist', '/streamlist', '/setlist', '/aliases', '/analytics'];
+          var spaRoutes = ['/', '/profile', '/history', '/clothes', '/discography', '/events', '/songlist', '/streamlist', '/setlist', '/aliases', '/analytics'];
           // 動態段路由（詳細頁 path 化）：/clothes/<日期>、/discography/<作品id>。
           // 前綴命中就一定 rewrite 成站內 HTML —— 認不得的 id 也要拿到 SPA 殼，
           // 否則直接落到 S3（OAC 無 ListBucket）＝一頁 403 AccessDenied 的 XML。
