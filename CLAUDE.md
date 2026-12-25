@@ -253,6 +253,7 @@ HTML。`fansite-v2/scripts/generate-og-html.mjs`（`npm run build` 已串上）�
 | `/webhook/youtube/<key>` | PubSubHubbub webhook（GET 驗證 / POST 通知）。`<key>` 由 TRIGGER_TOKEN 算出、不符即 404；沒有 key 的舊路徑在過渡期仍通，見下方「PubSubHubbub 訂閱」 |
 | `/trigger-update` | 手動觸發更新（POST, body: `{mode: "recent"\|"all"}`）需 token |
 | `/trigger-setlist-parse?streamID=xx` | 手動解析歌單（GET, 可加 `&force=true`）需 token |
+| `/trigger-wiki-verify` | 手動跑 wiki 歌單對照（GET；`?lookbackDays=N`／`?date=YYYY/MM/DD`／`?streamID=xx`，見「Wiki 歌單對照」）需 token |
 
 所有 `/trigger-*` 端點（與 `/api/parse-setlist`）需帶 `X-Trigger-Token` header，由 `TRIGGER_TOKEN`
 環境變數驗證。**不支援 `?token=` query**（query string 會留在存取日誌與瀏覽器歷史中）：
@@ -380,6 +381,27 @@ AWS EventBridge 為主要排程。CF cron 已停用。
 - **無戳防線**（2026-07-10）：無時間戳的未匹配行不建新曲（6/15 名言留言 4 行繞過熔斷事件）；
   matcher 端純括號註記行（「25:04 (big dream)」型）直接跳過
 - **攔截可觀測**：熔斷/無戳全滅發 Discord 通知（同場只發一次），不靜默
+
+### Wiki 歌單對照（src/utils/wiki-verifier.js）
+
+歌枠入庫之後，拿 seesaawiki 的「全曲リスト（軽量版）」再核對一次曲目。只在每日排程跑（`runAutoUpdate` 的 Step 7）。
+
+- **對象**：歌單已完成、還沒核對過（`streamlist.wikiVerified IS NULL`）、直播時間在 7～14 天前的歌枠。
+  相符寫 `wikiVerified = true`；不符寫 `false` 並發 Discord；wiki 還沒填完就跳過，隔天再看。
+  **超過 14 天就不會再被每日排程看到**——這一步連續失敗超過一週，就有場次永遠沒核對到，要手動補跑
+- ⚠️ **等待上限必須比「冷頁」長**（`WIKI_TIMEOUT_MS`，現為 45 秒）。那一頁約 3.8MB，一陣子沒人讀時
+  對方要 16～17 秒才開始回應；對方的快取只維持幾分鐘、這一頁平常又很少人讀，所以每日排程遇到的
+  幾乎都是冷的。2026-08-14 加了 15 秒上限，結果有紀錄可查的 2026-11-26～12-25 這 30 天全數逾時
+  （更早的紀錄已過期）。11-14 補的「失敗重試一次」救不了這種情況：對方在請求被中斷之後仍會把頁面
+  做完並存起來，但緊接著的重試起跑時頁面還沒做好，它自己又是一次完整的冷啟動。
+  頁面只增不減，回應會越來越慢——再出現逾時，先量冷頁現在要幾秒
+- 失敗不會中斷每日工作（log 一行 `[WIKI] 驗證失敗（非致命）`），也**不會發通知**，要自己看 log。
+  正常的一輪會有 `[WIKI] 取得 N 個配信日`
+- 手動補跑：`/trigger-wiki-verify`（需 token）。`?lookbackDays=N`（1～365，預設 30）往回找還沒核對的；
+  `?date=YYYY/MM/DD`（JST）或 `?streamID=` 指定場次，不受 7 天的等待限制。
+  **會寫資料庫，不符的場次會發 Discord**。經 API Gateway 有 30 秒上限，冷頁時光抓頁面就要 17 秒，
+  回應可能來不及送回（後端仍會跑完）——看 log，或再打一次
+- 測試：`node scripts/test-wiki-fetch.mjs`（不連網；等待上限也會對著 `template.yaml` 的 Lambda Timeout 檢查）
 
 ### CloudFront 架構
 
@@ -655,6 +677,7 @@ sam build && sam local start-api --port 3001 --env-vars .env.json
 
 | 版本 | 日期 | 主要更新 |
 |------|------|----------|
+| v3.20 | 2026-12-25 | 修復每日的 wiki 歌單對照（有紀錄可查的 11/26～12/25 這 30 天全數逾時、沒有核對也沒有通知）：等待上限由 15 秒改為 45 秒——那一頁冷的時候對方要 16～17 秒才回應，而重試起跑時頁面還沒做好、同樣逾時；新增 `scripts/test-wiki-fetch.mjs`（不連網）；文件補上「Wiki 歌單對照」一節與 `/trigger-wiki-verify` |
 | v3.19 | 2026-12-25 | 修復新影片縮圖存不進 S3（2026-08-15 起全部被跳過）：後端角色補上縮圖 bucket 的 `s3:ListBucket`——沒有它，「物件不存在」會回 403 而不是 404，被 8/14 加的判斷當成出錯而跳過；HeadObject 失敗的警告補上 HTTP 狀態碼；新增 `scripts/test-thumbnail.mjs`（不連網，連範本的權限一起檢查）與補洞用的 `scripts/backfill-thumbnails.mjs` |
 | v3.18 | 2026-12-25 | 主站 API 加全站節流（API Gateway 每秒 10 次／瞬間最多 40 次，超過回 429；原本是帳號預設的每秒 10,000 次）；配套：前端讀取遇 429 退避重試、重試間隔加隨機係數，部署時的快照腳本遇 429／502／503／504 退避重試；四個列表頁的「寫入太頻繁」訊息改成兩種 429 都適用的說法；新增 `npm run test:client`（前端重試規則的測試，不連網） |
 | v3.17 | 2026-11-14 | 後端寫入只收經 CloudFront 的請求（`isDirectOriginWrite`，需設 `ORIGIN_VERIFY_SECRET`、未設不啟用、讀取不擋）；wiki 對照抓取失敗時重試一次（頁面 3.7MB，對方冷的時候第一次會超過 15 秒）；新增 `LICENSE`（The Unlicense，僅涵蓋程式碼）；前端三處表單下拉選單接上欄位標籤、表格工具的空值判斷收成 `isEmptyValue`；移除後端已無使用處的 GitHub token 部署參數（`GithubToken`／`GH_PAT_TOKEN`，使用它的功能早已換成靜態 changelog） |
