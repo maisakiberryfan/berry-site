@@ -18,14 +18,19 @@
 //   title      活動名（原文，不翻譯）
 //   venue      場地（原文）
 //   organizer  主辦（原文）
-//   cast       同場出演者（不含本人、原文）。出演者很多的活動不逐一列（見該筆的 note）
+//   cast       同場出演者（不含本人、原文）。出演者很多的活動不逐一列（見該筆的 notes）
 //   guests     特別來賓（原文）
 //   online     true＝有線上配信或事後存檔可看；false＝只有現場
 //   sources    曲目的來源 [{ type, url }]，依可信度排（頁面照順序列出，每個都是連結）：
 //                'self'＝本人貼文、'organizer'＝主辦公布的歌單、'fan'＝粉絲整理、'wiki'＝粉絲 wiki
 //   links      [{ type: 'announce' | 'report', url }]——announce＝活動公告、report＝本人演出後的貼文
 //              （那則貼文如果就是歌單的來源，放 sources 就好，不要兩邊都放）
-//   note       補充說明 { zh, ja, en }（三語都要寫）
+//   notes      補充說明 [{ zh, ja, en, url? }]——一句一筆、三語都要寫。**凡是「說了一件事」的句子
+//              （第一次、取消的原因、人數、有沒有配信…）都要附 url＝說這件事的原始貼文或公告**，
+//              頁面會在句尾接一個「出處」連結（用戶 2026-12-25 追問「依據?」）。
+//              找不到原始出處的說法不要寫——年表與粉絲 wiki 上的說法本身沒附出處，不能當依據
+//              （它們可以當線索：wiki 的「イベント」頁常有公告與場地的連結）。
+//              只有從這一場的曲目本身就看得出來的歸納（例：整場都是原創曲）可以不附
 //   tracks     [{ songID, name, artist?, with?, all? }]——**照實際演出順序**，只列本人有唱的
 //                songID  對 songlist；null＝曲庫沒有這首（頁面只顯示 name、不給連結）
 //                name    原文曲名。有 songID 時頁面改以 songlist 的 songName 顯示
@@ -60,11 +65,14 @@ export const events = [
       { type: 'announce', url: 'https://x.com/MaisakiBerry/status/2110597312255050233' },
       { type: 'report', url: 'https://x.com/MaisakiBerry/status/2131774913891770557' },
     ],
-    note: {
-      zh: '四人輪流獨唱與合唱，整場共 23 首，這裡只列本人有唱的 11 首。最後一首 ray 是安可。',
-      ja: '4人がソロとデュエットを交えて全23曲。ここには本人が歌った11曲のみを載せています。最後の ray はアンコールです。',
-      en: 'The four performers traded solos and duets across 23 songs; only the 11 she sang are listed here. The last song, ray, was the encore.',
-    },
+    notes: [
+      {
+        zh: '四人輪流獨唱與合唱，整場共 23 首，這裡只列本人有唱的 11 首。最後一首 ray 是安可。',
+        ja: '4人がソロとデュエットを交えて全23曲。ここには本人が歌った11曲のみを載せています。最後の ray はアンコールです。',
+        en: 'The four performers traded solos and duets across 23 songs; only the 11 she sang are listed here. The last song, ray, was the encore.',
+        url: 'https://x.com/ibaramuan/status/2131793637369602406',
+      },
+    ],
     tracks: [
       { songID: 82, name: 'イェイ!イェイ!イェイ!', with: ['心恋音むいる'] },
       { songID: null, name: 'Mr.Music', artist: 'れるりり', all: true },
@@ -90,11 +98,26 @@ export const events = [
     online: true,
     sources: [{ type: 'self', url: 'https://x.com/MaisakiBerry/status/2086335878214156586' }],
     links: [{ type: 'announce', url: 'https://x.com/MaisakiBerry/status/2055305529233424648' }],
-    note: {
-      zh: '出演者眾多（含特別來賓共 24 名），這裡不逐一列出。沒有即時配信，演出後有期間限定的存檔。',
-      ja: '出演者多数（スペシャルゲストを含め計24名）のため、個別には記載していません。リアルタイム配信はなく、終演後に期間限定のアーカイブ配信がありました。',
-      en: 'A large line-up (24 performers including the special guest), not listed individually here. There was no live stream; a limited-time archive followed the event.',
-    },
+    notes: [
+      {
+        zh: '出演者眾多（含特別來賓共 24 名），這裡不逐一列出。',
+        ja: '出演者多数（スペシャルゲストを含め計24名）のため、個別には記載していません。',
+        en: 'A large line-up (24 performers including the special guest), not listed individually here.',
+        url: 'https://x.com/For__Creators/status/2083101308668780716',
+      },
+      {
+        zh: '沒有即時配信。',
+        ja: 'リアルタイム配信はありませんでした。',
+        en: 'There was no live stream.',
+        url: 'https://x.com/BGkanarufes/status/2084467500151181809',
+      },
+      {
+        zh: '演出後有期間限定的存檔配信（8/10～8/17）。',
+        ja: '終演後に期間限定のアーカイブ配信がありました（8/10〜8/17）。',
+        en: 'A limited-time archive was available afterwards (Aug 10–17).',
+        url: 'https://x.com/BGkanarufes/status/2086452443844628667',
+      },
+    ],
     tracks: [
       { songID: 772, name: '苺苺苺苺苺苺苺苺毎苺' },
       { songID: 787, name: 'MiraiPrecious' },
@@ -113,11 +136,13 @@ export const events = [
     online: true,
     sources: [{ type: 'self', url: 'https://x.com/MaisakiBerry/status/2075926465720573980' }],
     links: [{ type: 'announce', url: 'https://x.com/1stStage_info/status/2065026266940506150' }],
-    note: {
-      zh: '整場都是原創曲。',
-      ja: '全曲オリジナル曲でした。',
-      en: 'An all-original set.',
-    },
+    notes: [
+      {
+        zh: '整場都是原創曲。',
+        ja: '全曲オリジナル曲でした。',
+        en: 'An all-original set.',
+      },
+    ],
     tracks: [
       { songID: 1023, name: 'KAWAII♥Shooting！' },
       { songID: 720, name: 'Berry nice!!' },
@@ -135,12 +160,15 @@ export const events = [
     cast: ['雪尾紺', 'ice', '虎珀ガオ', '海月シェル'],
     online: false,
     sources: [{ type: 'self', url: 'https://x.com/MaisakiBerry/status/2022655123101811036' }],
-    links: [],
-    note: {
-      zh: '情人節特別場。原定的線上配信因現場機材故障取消，只有現場。',
-      ja: 'バレンタインスペシャル。会場の配信機材トラブルにより、現地のみの開催となりました。',
-      en: 'Valentine’s special. The planned stream was cancelled because of equipment trouble at the venue, so it was on-site only.',
-    },
+    links: [{ type: 'announce', url: 'https://x.com/vcafe_Vcafe/status/2022453231495057759' }],
+    notes: [
+      {
+        zh: '原定的線上配信因會場的配信機材故障取消，只有現場。',
+        ja: '会場の配信機材トラブルにより、現地のみの開催となりました。',
+        en: 'The planned stream was cancelled because of trouble with the venue’s streaming equipment, so it was on-site only.',
+        url: 'https://x.com/vcafe_Vcafe/status/2022621035980615820',
+      },
+    ],
     tracks: [
       { songID: 495, name: 'Tasting my love！' },
       { songID: 317, name: 'Subtitle' },
@@ -181,11 +209,14 @@ export const events = [
     online: true,
     sources: [{ type: 'self', url: 'https://x.com/MaisakiBerry/status/1911415730924323104' }],
     links: [{ type: 'announce', url: 'https://x.com/MaisakiBerry/status/1886013630392811976' }],
-    note: {
-      zh: '現場樂團伴奏的演出。',
-      ja: '生バンド演奏によるライブでした。',
-      en: 'Performed with a live band.',
-    },
+    notes: [
+      {
+        zh: '現場演奏伴奏的實體 Live。',
+        ja: '生演奏によるリアルライブでした。',
+        en: 'An in-person show performed with live musicians.',
+        url: 'https://x.com/MaisakiBerry/status/1886013630392811976',
+      },
+    ],
     tracks: [
       { songID: 231, name: '君の知らない物語' },
       { songID: 682, name: 'ファンサ' },
@@ -196,17 +227,20 @@ export const events = [
     id: '2023-09-15-vcafe-9',
     date: '2023-09-15',
     title: 'ぶいかふぇ♪ vol.9',
-    venue: null,
+    venue: '秋葉原トークライブBAR from scratch',
     organizer: 'ぶいかふぇ♪',
     cast: ['南登かなる', '桃瀬にな', '涼風しとら', '社ねる', '小滝らいり', '春雨ゆに'],
     online: true,
     sources: [{ type: 'self', url: 'https://x.com/MaisakiBerry/status/1702693060411559948' }],
-    links: [],
-    note: {
-      zh: '第一次的實體活動演出。',
-      ja: '初めてのリアルイベント出演でした。',
-      en: 'Her first in-person event appearance.',
-    },
+    links: [{ type: 'announce', url: 'https://x.com/vcafe_Vcafe/status/1693911310508151266' }],
+    notes: [
+      {
+        zh: '本人第一次到現場演出的活動。',
+        ja: '本人にとって初めての現地イベント出演でした。',
+        en: 'Her first time performing at an in-person event.',
+        url: 'https://maisakiberry.fanbox.cc/posts/6617162',
+      },
+    ],
     tracks: [
       { songID: 279, name: 'コネクト' },
       { songID: 198, name: 'ガーネット' },

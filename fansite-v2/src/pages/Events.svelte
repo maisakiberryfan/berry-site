@@ -36,6 +36,7 @@
       onlineNo: '無（僅現場）',
       tracks: (n) => `曲目（${n} 首）`,
       sourceLabel: '曲目來源：',
+      noteSource: '出處',
       source: {
         self: '本人貼文',
         organizer: '主辦公布的歌單',
@@ -64,6 +65,7 @@
       onlineNo: 'None (on-site only)',
       tracks: (n) => `Set list (${n} songs)`,
       sourceLabel: 'Set list source: ',
+      noteSource: 'Source',
       source: {
         self: 'her own post',
         organizer: 'set list posted by the organizer',
@@ -92,6 +94,7 @@
       onlineNo: 'なし（現地のみ）',
       tracks: (n) => `セットリスト（${n}曲）`,
       sourceLabel: '出典：',
+      noteSource: '出典',
       source: {
         self: '本人のポスト',
         organizer: '主催者が公開したセットリスト',
@@ -187,8 +190,20 @@
             <dd>{ev.online ? m.onlineYes : m.onlineNo}</dd>
           </dl>
 
-          {#if ev.note}
-            <p class="mt-3 text-sm text-berry-fg-2">{ev.note[getLang()] ?? ev.note.zh}</p>
+          <!-- 補充說明：一句一筆；有 url 的句尾接「出處」連結（說了一件事就要能點過去核對） -->
+          {#if ev.notes?.length}
+            <div class="mt-3 space-y-1 text-sm text-berry-fg-2">
+              {#each ev.notes as n (n.zh)}
+                <p>
+                  {n[getLang()] ?? n.zh}{#if n.url}<a
+                      href={n.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="ml-1.5 whitespace-nowrap text-xs no-underline hover:underline">{m.noteSource}&nbsp;↗</a
+                    >{/if}
+                </p>
+              {/each}
+            </div>
           {/if}
 
           {#if ev.links?.length}
